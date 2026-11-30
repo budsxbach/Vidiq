@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VidIQ Pro — YouTube SEO Suite</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <!-- SIDEBAR -->
+  <aside id="sidebar">
+    <div class="logo">
+      <div class="logo-icon">▶</div>
+      <div class="logo-text">vid<span>IQ</span><small>PRO</small></div>
+      <button id="sidebarToggle" class="icon-btn">☰</button>
+    </div>
+    <div class="channel-card" id="channelCard">
+      <div class="avatar" id="channelAvatar">T</div>
+      <div class="channel-info">
+        <div class="channel-name" id="channelName">TechDaily DE</div>
+        <div class="channel-sub" id="channelSubs">128K Abonnenten</div>
+        <div class="channel-score"><span id="channelScore">87</span>/100 SEO Score</div>
+      </div>
+    </div>
+    <nav id="nav">
+      <div class="nav-section">Übersicht</div>
+      <button class="nav-item active" data-page="dashboard"><span>◈</span> Dashboard</button>
+      <button class="nav-item" data-page="keywords"><span>⌕</span> Keyword Research <span class="badge">NEU</span></button>
+      <button class="nav-item" data-page="ideas"><span>✦</span> Video-Ideen</button>
+      <button class="nav-item" data-page="competitors"><span>◎</span> Wettbewerber</button>
+      <div class="nav-section">Optimierung</div>
+      <button class="nav-item" data-page="seo"><span>✓</span> SEO-Check</button>
+      <button class="nav-item" data-page="thumbnail"><span>▣</span> Thumbnail Lab</button>
+      <button class="nav-item" data-page="audit"><span>⬢</span> Kanal-Audit</button>
+      <div class="nav-section">Entdecken</div>
+      <button class="nav-item" data-page="trends"><span>↗</span> Trends &amp; Alerts</button>
+      <button class="nav-item" data-page="saved"><span>♥</span> Gespeicherte Keywords</button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="plan-card">
+        <div class="plan-title">PRO PLAN</div>
+        <div class="plan-desc">Unbegrenzte Keywords &amp; AI-Ideen</div>
+        <div class="progress"><div style="width:72%"></div></div>
+        <div class="plan-usage">72 von 100 Credits</div>
+      </div>
+      <button class="nav-item" data-page="settings"><span>⚙</span> Einstellungen</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main id="main">
+    <header id="topbar">
+      <div class="topbar-left">
+        <button id="mobileMenu" class="icon-btn">☰</button>
+        <div class="search-box">
+          <span>⌕</span>
+          <input id="globalSearch" placeholder="Keyword, Kanal oder Video suchen... (z.B. 'KI Tools')">
+          <kbd>⌘K</kbd>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="icon-btn" id="notifBtn">🔔<span class="dot"></span></button>
+        <button class="btn btn-primary" id="newVideoBtn">+ Neues Video</button>
+        <div class="top-avatar" id="topAvatar">T</div>
+      </div>
+    </header>
+
+    <div id="searchResults" class="hidden"></div>
+    <div id="pageContent"></div>
+  </main>
+</div>
+
+<div id="toastWrap"></div>
+<div id="modalWrap" class="hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
