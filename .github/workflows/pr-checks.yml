@@ -1,0 +1,26 @@
+name: Vidiq JavaScript checks
+on:
+  pull_request:
+  push:
+    branches: [fix/vidiq-v2-storage-security]
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: JavaScript syntax
+        run: node --check app.js
+      - name: Storage regression guards
+        run: |
+          node <<'NODE'
+          const fs=require('fs'),assert=require('assert');
+          const s=fs.readFileSync('app.js','utf8');
+          for(const pattern of [/vidiq_saved/,/normalizeStore\(/,/completedDrafts/,/escapeHtmlText\(a\.msg\)/,/localStorage\.setItem\(STORE_KEY,JSON\.stringify\(candidate\)\)/,/Speichern fehlgeschlagen/]){
+            assert.match(s,pattern,'Missing safety guard '+pattern);
+          }
+          console.log('Static storage regression guards passed');
+          NODE

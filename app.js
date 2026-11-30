@@ -13,21 +13,46 @@ const DEFAULTS={
   channel:{handle:'@the.auronorigin',name:'The Auron Origin',niche:'Tech & KI',subs:0,connected:true},
   settings:{language:'Deutsch',alerts:{trend:true,report:true,competitor:true,keywords:false}},
   savedKeywords:[], seoDraft:{title:'',desc:'',tags:'',category:'Tech'},
-  savedIdeas:[], activity:[], onboarded:false, lastSaved:null
+  savedIdeas:[], completedDrafts:[], activity:[], onboarded:false, lastSaved:null
 };
+const freshDefaults=()=>JSON.parse(JSON.stringify(DEFAULTS));
+function normalizeStore(raw){
+  if(!raw || typeof raw!=='object' || Array.isArray(raw))throw Error('Ungültiges Datenformat');
+  const d=freshDefaults();
+  for(const key of ['channel','settings','seoDraft']){
+    if(raw[key]!==undefined && (!raw[key] || typeof raw[key]!=='object' || Array.isArray(raw[key])))throw Error('Ungültiges Feld: '+key);
+  }
+  for(const key of ['savedKeywords','savedIdeas','completedDrafts','activity']){
+    if(raw[key]!==undefined && !Array.isArray(raw[key]))throw Error('Ungültige Liste: '+key);
+  }
+  const result={...d,...raw,channel:{...d.channel,...(raw.channel||{})},settings:{...d.settings,...(raw.settings||{}),alerts:{...d.settings.alerts,...(raw.settings?.alerts||{})}},seoDraft:{...d.seoDraft,...(raw.seoDraft||{})}};
+  if(!result.channel || typeof result.channel.handle!=='string' || typeof result.channel.name!=='string')throw Error('Ungültiger Kanal');
+  if(!result.settings.alerts || typeof result.settings.alerts!=='object' || Array.isArray(result.settings.alerts))throw Error('Ungültige Einstellungen');
+  if(!result.savedKeywords.every(x=>typeof x==='string') || !result.savedIdeas.every(x=>typeof x==='string'))throw Error('Ungültige Einträge');
+  if(!result.activity.every(x=>x && typeof x.t==='string' && typeof x.msg==='string'))throw Error('Ungültiger Verlauf');
+  if(!result.completedDrafts.every(x=>x && typeof x.title==='string' && typeof x.desc==='string' && typeof x.tags==='string'))throw Error('Ungültige Entwürfe');
+  return result;
+}
 let DB;
-try{DB={...DEFAULTS,...JSON.parse(localStorage.getItem(STORE_KEY)||'{}')};
-  DB.channel={...DEFAULTS.channel,...(DB.channel||{})};
-  DB.settings={...DEFAULTS.settings,...(DB.settings||{})};
-  DB.seoDraft={...DEFAULTS.seoDraft,...(DB.seoDraft||{})};
-}catch(e){DB=JSON.parse(JSON.stringify(DEFAULTS))}
+try{
+  const old=localStorage.getItem(STORE_KEY);
+  DB=normalizeStore(old?JSON.parse(old):{});
+  if(!old){
+    const legacy=JSON.parse(localStorage.getItem('vidiq_saved')||'[]');
+    if(Array.isArray(legacy))DB.savedKeywords=[...new Set(legacy.filter(x=>typeof x==='string'))];
+    if(DB.savedKeywords.length)localStorage.setItem(STORE_KEY,JSON.stringify(DB));
+  }
+}catch(e){DB=freshDefaults();console.warn('Speicher konnte nicht geladen werden:',e)}
 function persist(action){
+  const stamp=now();
+  if(action){DB.activity.unshift({t:stamp,msg:action});DB.activity=DB.activity.slice(0,100)}
   DB.lastSaved=new Date().toISOString();
-  try{localStorage.setItem(STORE_KEY,JSON.stringify(DB))}catch(e){}
-  const t=now(); const el=$('#saveBadge'); if(el)el.textContent='💾 Gespeichert · '+t;
-  const el2=$('#saveStatus'); if(el2)el2.textContent='💾 Gespeichert · '+t;
-  if(action){DB.activity.unshift({t,msg:action}); DB.activity=DB.activity.slice(0,100);
-    try{localStorage.setItem(STORE_KEY,JSON.stringify(DB))}catch(e){}}
+  let ok=true;
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(DB))}catch(e){ok=false;console.error('Speichern fehlgeschlagen',e)}
+  const label=ok?'💾 Gespeichert · '+stamp:'⚠️ Nicht gespeichert – bitte Daten exportieren';
+  for(const id of ['#saveBadge','#saveStatus']){const el=$(id);if(el)el.textContent=label}
+  if(!ok)toast('⚠️ Speichern fehlgeschlagen! Bitte Speicherplatz prüfen und Daten exportieren.');
+  return ok;
 }
 function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;$('#toastWrap').appendChild(t);setTimeout(()=>t.remove(),3800)}
 function log(msg){DB.activity.unshift({t:now(),msg});DB.activity=DB.activity.slice(0,100);persist()}
@@ -300,6 +325,7 @@ function renderSaved(){
   ${DB.savedKeywords.map((k,i)=>`<tr><td><b>${k}</b></td><td><span class="saved-tag">♥ Gespeichert ✓</span></td><td><button class="btn btn-ghost btn-sm" onclick="useAsTitle('${k.replace(/'/g,"\\'")}')">Im SEO-Check nutzen</button> <button class="btn btn-ghost btn-sm" onclick="removeKw(${i})">Entfernen</button></td></tr>`).join('')}</table></div>`}`;
 }
 
+function escapeHtmlText(value){return String(value).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]))}
 function renderHistory(){
   return `
   <div class="page-head"><div><h1>Verlauf &amp; Speicher</h1><p>Hier siehst du alles, was du getan hast — und dass es gespeichert ist.</p></div>
@@ -312,8 +338,16 @@ function renderHistory(){
   </div>
   <div class="card"><h3>📜 Deine Aktivitäten (neueste zuerst)</h3>
   ${DB.activity.length===0?'<p class="sub" style="margin-top:10px">Noch keine Aktivitäten. Alles, was du tust (speichern, optimieren, wählen), wird hier protokolliert.</p>':
-  DB.activity.map(a=>`<div class="activity-item"><span class="activity-time">${a.t}</span><span>${a.msg}</span></div>`).join('')}
+  DB.activity.map(a=>`<div class="activity-item"><span class="activity-time">${escapeHtmlText(a.t)}</span><span>${escapeHtmlText(a.msg)}</span></div>`).join('')}
+  </div>
+  <div class="card" style="margin-top:16px"><h3>Gesicherte Video-Entwürfe</h3>
+  ${DB.completedDrafts.length?DB.completedDrafts.map((d,i)=>`<div class="activity-item"><b>${escapeHtmlText(d.title)}</b> <button class="btn btn-ghost btn-sm" onclick="openCompletedDraft(${i})">Öffnen</button></div>`).join(''):'<p class="sub">Noch keine abgeschlossenen Entwürfe.</p>'}
   </div>`;
+}
+function openCompletedDraft(i){
+  const d=DB.completedDrafts[i];if(!d)return;
+  DB.seoDraft={title:d.title,desc:d.desc,tags:d.tags,category:d.category};
+  persist();go('seo');
 }
 
 function renderSettings(){
@@ -367,6 +401,7 @@ function calcSeo(){
 function finishSeo(){
   const t=$('#seoTitle').value.trim();
   if(!t){toast('⚠️ Bitte zuerst einen Titel eingeben');return}
+  DB.completedDrafts.push({...DB.seoDraft,savedAt:new Date().toISOString()});
   persist(`✅ Video-Entwurf gespeichert: „${t.slice(0,50)}${t.length>50?'…':''}" (Score ${$('#seoScoreNum').textContent}/100)`);
   toast('✅ Gespeichert! Dein Entwurf ist im Verlauf zu finden.');
   go('history');
@@ -391,7 +426,7 @@ function saveChannel(){
 }
 function saveAlert(k,v){DB.settings.alerts[k]=v;persist(`Benachrichtigung „${k}" ${v?'an':'aus'}`);toast('Einstellung gespeichert ✓')}
 function resetAll(){if(!confirm('Wirklich alles löschen? Kanal, Keywords und Entwürfe gehen verloren.'))return;
-  localStorage.removeItem(STORE_KEY);DB=JSON.parse(JSON.stringify(DEFAULTS));persist('Alles zurückgesetzt');updateChannelUI();toast('Zurückgesetzt — neu gestartet mit @the.auronorigin');render()}
+  localStorage.removeItem(STORE_KEY);localStorage.removeItem('vidiq_saved');DB=freshDefaults();persist('Alles zurückgesetzt');updateChannelUI();toast('Zurückgesetzt — neu gestartet mit @the.auronorigin');render()}
 function exportData(){
   const blob=new Blob([JSON.stringify(DB,null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='vidiq-sicherung.json';a.click();
@@ -399,7 +434,7 @@ function exportData(){
 }
 function importData(e){
   const f=e.target.files[0];if(!f)return;
-  f.text().then(txt=>{try{DB={...DEFAULTS,...JSON.parse(txt)};persist('📤 Sicherung importiert');updateChannelUI();toast('✅ Importiert!');render()}catch(err){toast('⚠️ Datei ungültig')}});
+  f.text().then(txt=>{try{const candidate=normalizeStore(JSON.parse(txt));localStorage.setItem(STORE_KEY,JSON.stringify(candidate));DB=candidate;persist('📤 Sicherung importiert');updateChannelUI();toast('✅ Importiert!');render()}catch(err){toast('⚠️ Datei ungültig oder Speicherung fehlgeschlagen')}});
 }
 function updateChannelUI(){
   $('#channelName').textContent=chHandle();
